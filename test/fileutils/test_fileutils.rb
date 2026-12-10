@@ -2126,6 +2126,10 @@ cd -
     assert_output_lines(["touch -c file"]) do
       touch('file', verbose: true, noop: true, nocreate: true)
     end
+    assert_output_lines(["touch -h link"]) do
+      touch('link', verbose: true, noop: true, dereference: false)
+    end
+    assert_file.not_exist?('link')
     t = Time.new(2026, 5, 4, 3, 2, 1)
     assert_output_lines(["touch -t 202605040302.01 file"]) do
       touch('file', verbose: true, noop: true, mtime: t)
@@ -2149,6 +2153,33 @@ cd -
     touch('file', mtime: t)
     assert_equal(t, File.mtime('file'))
   end
+
+  def test_touch_without_dereferencing
+    t = Time.at(1_000_000)
+    touch(%w[target regular], mtime: t)
+    File.symlink('target', 'link')
+    File.symlink('missing', 'dangling')
+
+    paths = %w[link dangling regular]
+    assert_equal(paths, touch(paths, mtime: t + 1, dereference: false))
+    paths.each do |path|
+      stat = File.lstat(path)
+      assert_equal(t + 1, stat.atime)
+      assert_equal(t + 1, stat.mtime)
+    end
+    assert_equal(t, File.atime('target'))
+    assert_equal(t, File.mtime('target'))
+    assert_file.not_exist?('missing')
+
+    touch('link', mtime: t + 2)
+    assert_equal(t + 2, File.mtime('target'))
+    assert_equal(t + 1, File.lstat('link').mtime)
+  end if have_symlink? && File.respond_to?(:lutime)
+
+  def test_touch_without_dereferencing_missing_path
+    assert_raise(Errno::ENOENT) {touch('missing', dereference: false)}
+    assert_file.not_exist?('missing')
+  end if File.respond_to?(:lutime)
 
   def test_collect_methods
     assert_include(FileUtils.collect_method(:preserve), 'cp')

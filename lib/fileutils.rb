@@ -2014,6 +2014,9 @@ module FileUtils
   #
   # - <tt>mtime: <i>time</i></tt> - sets the entry's mtime to the given time,
   #   instead of the current time.
+  # - <tt>dereference: false</tt> - updates a symbolic link itself rather than
+  #   its target, even if the target does not exist. Uses File.lutime and
+  #   raises Errno::ENOENT if the path itself does not exist.
   # - <tt>nocreate: true</tt> - raises an exception if the entry does not exist.
   # - <tt>noop: true</tt> - does not touch entries; returns +nil+.
   # - <tt>verbose: true</tt> - prints an equivalent command:
@@ -2030,14 +2033,20 @@ module FileUtils
   #
   # Related: FileUtils.uptodate?.
   #
-  def touch(list, noop: nil, verbose: nil, mtime: nil, nocreate: nil)
+  def touch(list, noop: nil, verbose: nil, mtime: nil, nocreate: nil, dereference: true)
     list = fu_list(list)
     t = mtime
     if verbose
-      fu_output_message "touch #{nocreate ? '-c ' : ''}#{t ? t.strftime('-t %Y%m%d%H%M.%S ') : ''}#{list.join ' '}"
+      fu_output_message "touch #{dereference ? '' : '-h '}#{nocreate ? '-c ' : ''}" \
+                        "#{t ? t.strftime('-t %Y%m%d%H%M.%S ') : ''}#{list.join ' '}"
     end
     return if noop
     list.each do |path|
+      unless dereference
+        File.lutime(t, t, path)
+        next
+      end
+
       created = nocreate
       begin
         File.utime(t, t, path)
