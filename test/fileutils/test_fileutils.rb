@@ -484,6 +484,32 @@ class TestFileUtils < Test::Unit::TestCase
     assert_equal 'SLdest', File.readlink('tmp/cpr_dest2/symlink')
   end if have_symlink?
 
+  def test_cp_r_into_self_through_symlink
+    mkdir 'tmp/src'
+    # Older Windows Rubies resolve a relative target from the current directory
+    # and make a file symlink, so name it absolutely.
+    ln_s File.expand_path('tmp/src'), 'tmp/alias'
+
+    # Bound the recursion if the copy creates the destination inside src.
+    # TruffleRuby rejects call events and JRuby does not report this call, so
+    # the copy goes unbounded on both.
+    unless RUBY_ENGINE == 'truffleruby'
+      guard = TracePoint.new(:c_call, :call) do |event|
+        if event.method_id == :mkdir && File.directory?('tmp/src/nested')
+          raise 'recursive copy'
+        end
+      end
+    end
+    assert_raise(ArgumentError) do
+      if guard
+        guard.enable { cp_r 'tmp/src', 'tmp/alias/nested' }
+      else
+        cp_r 'tmp/src', 'tmp/alias/nested'
+      end
+    end
+    assert_file_not_exist 'tmp/src/nested'
+  end if have_symlink?
+
   def test_cp_r_symlink_preserve
     mkdir 'tmp/cross'
     mkdir 'tmp/cross/a'
