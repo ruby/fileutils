@@ -716,6 +716,18 @@ module FileUtils
   #
   # - <tt>force: true</tt> - overwrites +dest+ if it exists.
   # - <tt>relative: true</tt> - create links relative to +dest+.
+  # - <tt>target_directory: false</tt> - treats +dest+ as the path of the link
+  #   itself, even if it is a directory or a symbolic link to one
+  #   (like <tt>ln -T</tt>); +src+ must then be a single path.
+  #   With <tt>force: true</tt>, this replaces a symbolic link to a directory
+  #   instead of creating a new link inside that directory:
+  #
+  #     FileUtils.mkdir('v1')
+  #     FileUtils.mkdir('v2')
+  #     FileUtils.ln_s('v1', 'current')
+  #     FileUtils.ln_s('v2', 'current', force: true, target_directory: false)
+  #     File.readlink('current') # => "v2"
+  #
   # - <tt>noop: true</tt> - does not create links.
   # - <tt>verbose: true</tt> - prints an equivalent command:
   #
