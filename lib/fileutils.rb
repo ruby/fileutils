@@ -282,21 +282,24 @@ module FileUtils
   # :markup: markdown
   #
   # call-seq:
-  #   FileUtils.mkdir(*paths, mode: 0775, noop: nil, verbose: nil) -> array_of_paths or nil
+  #   FileUtils.mkdir(*paths, mode: nil, noop: nil, verbose: nil) -> array_of_paths or nil
   #
   # Argument `paths` may be one path or an array of paths;
   # each must be {interpretable as a path}[rdoc-ref:FileUtils@Path+Arguments].
   #
   # By default, creates a directory entry at each of the given `paths`;
-  # each directory has permissions `0775`;
+  # each directory gets the default permissions of Dir.mkdir,
+  # that is `0777` masked by the process umask
+  # (`0755` with the common umask `0022`);
   # returns an array of the paths:
   #
   # ```ruby
+  # File.umask.to_s(8)                     # => "22"
   # FileUtils.mkdir('foo')                 # => ["foo"]
   # FileUtils.mkdir(%w[bar baz])           # => ["bar", "baz"]
-  # File.stat(Dir.new('foo')).mode.to_s(8) # => "40775"
-  # File.stat(Dir.new('bar')).mode.to_s(8) # => "40775"
-  # File.stat(Dir.new('baz')).mode.to_s(8) # => "40775"
+  # File.stat(Dir.new('foo')).mode.to_s(8) # => "40755"
+  # File.stat(Dir.new('bar')).mode.to_s(8) # => "40755"
+  # File.stat(Dir.new('baz')).mode.to_s(8) # => "40755"
   # FileUtils.rmdir(%w[foo bar baz])       # => ["foo", "bar", "baz"]
   # ```
   #
@@ -304,7 +307,8 @@ module FileUtils
   # a common reason is that the directory already exists.
   #
   # With keyword argument `mode` given,
-  # creates directories with the given permissions:
+  # creates directories with the given permissions,
+  # regardless of the umask:
   #
   # ```ruby
   # FileUtils.mkdir('bar', mode: 0664)
