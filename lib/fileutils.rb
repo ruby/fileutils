@@ -2455,12 +2455,6 @@ module FileUtils
       end
     end
 
-    if File::ALT_SEPARATOR
-      DIRECTORY_TERM = "(?=[/#{Regexp.quote(File::ALT_SEPARATOR)}]|\\z)"
-    else
-      DIRECTORY_TERM = "(?=/|\\z)"
-    end
-
     def descendant_directory?(descendant, ascendant)
       parent = File.dirname(descendant)
       if File::FNM_SYSCASE.nonzero?
