@@ -1409,6 +1409,18 @@ class TestFileUtils < Test::Unit::TestCase
     assert_filemode 0644, 'tmp/bbb', mask: 0777
   end
 
+  def test_install_identical_content_with_mode_and_preserve
+    File.open('tmp/aaa', 'w') {|f| f.puts 'aaa' }
+    File.open('tmp/bbb', 'w') {|f| f.puts 'aaa' }
+    File.chmod 0644, 'tmp/bbb' if have_file_perm?
+    t = Time.at(1_000_000_000)
+    File.utime t, t, 'tmp/aaa'
+    install 'tmp/aaa', 'tmp/bbb', mode: 0755, preserve: true
+    assert_equal "aaa\n", File.read('tmp/bbb')
+    assert_filemode 0755, 'tmp/bbb', mask: 0777 if have_file_perm?
+    assert_equal_time t, File.mtime('tmp/bbb')
+  end
+
   def test_install_to_directory_path
     File.open('tmp/aaa', 'w') {|f| f.puts 'aaa' }
     t = Time.at(1_000_000_000)
