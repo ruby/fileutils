@@ -1641,15 +1641,15 @@ module FileUtils
     fu_each_src_dest(src, dest) do |s, d|
       st = File.stat(s)
       d += File.basename(s) if d.end_with?('/')
-      unless File.exist?(d) and compare_file(s, d)
+      unless File.exist?(d) and !File.symlink?(d) and compare_file(s, d)
         remove_file d, true
         mkdir_p File.expand_path('..', d)
         File.open(d, File::WRONLY | File::CREAT | File::EXCL, 0600) {} if mode
         copy_file s, d
-        File.utime st.atime, st.mtime, d if preserve
-        File.chmod fu_mode(mode, st), d if mode
-        File.chown uid, gid, d if uid or gid
       end
+      File.utime st.atime, st.mtime, d if preserve
+      File.chmod fu_mode(mode, st), d if mode
+      File.chown uid, gid, d if uid or gid
     end
   end
   module_function :install
