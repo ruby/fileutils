@@ -510,6 +510,44 @@ class TestFileUtils < Test::Unit::TestCase
     assert_file_not_exist 'tmp/src/nested'
   end if have_symlink?
 
+  def guarded_recursive_copy
+    return yield if RUBY_ENGINE == 'truffleruby'
+    mkdirs = 0
+    guard = TracePoint.new(:c_call, :call) do |event|
+      if event.method_id == :mkdir && (mkdirs += 1) > 20
+        raise 'recursive copy'
+      end
+    end
+    guard.enable { yield }
+  end
+
+  def test_cp_r_into_deeper_descendant
+    mkdir_p 'tmp/src/x'
+    touch 'tmp/src/file.txt'
+
+    assert_raise(ArgumentError) do
+      guarded_recursive_copy { cp_r 'tmp/src', 'tmp/src/x/y' }
+    end
+    assert_file_not_exist 'tmp/src/x/y'
+
+    mkdir_p 'tmp/src/x/src'
+    assert_raise(ArgumentError) do
+      guarded_recursive_copy { cp_r 'tmp/src', 'tmp/src/x' }
+    end
+    assert_file_not_exist 'tmp/src/x/src/file.txt'
+  end
+
+  def test_cp_r_into_deeper_descendant_through_symlink
+    mkdir_p 'tmp/src/x'
+    touch 'tmp/src/file.txt'
+    ln_s File.expand_path('tmp/src'), 'tmp/alias'
+
+    assert_raise(ArgumentError) do
+      guarded_recursive_copy { cp_r 'tmp/src', 'tmp/alias/x/y' }
+    end
+    assert_file_not_exist 'tmp/src/x/y'
+  end if have_symlink?
+
   def test_cp_r_symlink_preserve
     mkdir 'tmp/cross'
     mkdir 'tmp/cross/a'
