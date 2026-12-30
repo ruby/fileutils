@@ -523,6 +523,64 @@ class TestFileUtils < Test::Unit::TestCase
     }
   end if have_symlink? and !no_broken_symlink?
 
+  def dir_modes_while_copying
+    modes = []
+    old_umask = File.umask(022)
+    IO.singleton_class.class_eval do
+      alias_method :__copy_stream_for_test, :copy_stream
+      define_method(:copy_stream) do |src, dst, *args|
+        modes << (File.stat(File.dirname(dst.path)).mode & 0777)
+        __copy_stream_for_test(src, dst, *args)
+      end
+    end
+    begin
+      yield
+    ensure
+      IO.singleton_class.class_eval do
+        alias_method :copy_stream, :__copy_stream_for_test
+        remove_method :__copy_stream_for_test
+      end
+      File.umask(old_umask)
+    end
+    modes
+  end
+
+  def test_cp_r_preserve_dir_mode_while_copying
+    return unless have_file_perm?
+    mkdir_p 'tmp/src/sub'
+    File.write 'tmp/src/a', 'a'
+    File.write 'tmp/src/sub/b', 'b'
+    File.chmod 0700, 'tmp/src', 'tmp/src/sub'
+    modes = dir_modes_while_copying {
+      cp_r 'tmp/src', 'tmp/dest', preserve: true
+    }
+    assert_equal [0700, 0700], modes
+    assert_filemode 0700, 'tmp/dest', mask: 0777
+    assert_filemode 0700, 'tmp/dest/sub', mask: 0777
+  end
+
+  def test_mv_dir_across_devices_mode_while_copying
+    return unless have_file_perm?
+    mkdir 'tmp/src'
+    File.write 'tmp/src/a', 'a'
+    File.chmod 0750, 'tmp/src'
+    File.singleton_class.class_eval do
+      alias_method :__rename_for_test, :rename
+      define_method(:rename) {|*| raise Errno::EXDEV }
+    end
+    begin
+      modes = dir_modes_while_copying { mv 'tmp/src', 'tmp/dest' }
+    ensure
+      File.singleton_class.class_eval do
+        alias_method :rename, :__rename_for_test
+        remove_method :__rename_for_test
+      end
+    end
+    assert_equal [0700], modes
+    assert_filemode 0750, 'tmp/dest', mask: 0777
+    assert_file_not_exist 'tmp/src'
+  end
+
   def test_cp_r_fifo
     Dir.mkdir('tmp/cpr_src')
     File.mkfifo 'tmp/cpr_src/fifo', 0600

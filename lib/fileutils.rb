@@ -1071,7 +1071,7 @@ module FileUtils
     Entry_.new(src, nil, false).wrap_traverse(proc do |ent|
       destent = Entry_.new(dest, ent.rel, false)
       File.unlink destent.path if remove_destination && (File.file?(destent.path) || File.symlink?(destent.path))
-      ent.copy destent.path
+      ent.copy destent.path, preserve
     end, proc do |ent|
       destent = Entry_.new(dest, ent.rel, false)
       ent.copy_metadata destent.path if preserve
@@ -2248,7 +2248,7 @@ module FileUtils
       end
     end
 
-    def copy(dest)
+    def copy(dest, preserve = false)
       lstat
       case
       when file?
@@ -2258,7 +2258,9 @@ module FileUtils
           raise ArgumentError, "cannot copy directory %s to itself %s" % [path, dest]
         end
         begin
-          Dir.mkdir dest
+          # With preserve, copy_metadata sets the mode of the directory
+          # after its contents are copied.  Keep it private until then.
+          Dir.mkdir dest, (preserve ? 0700 : 0777)
         rescue
           raise unless File.directory?(dest)
         end
