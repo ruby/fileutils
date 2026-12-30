@@ -767,9 +767,12 @@ module FileUtils
         destdirs = fu_split_path(parent)
         real_ddirs = fu_split_path(File.realpath(parent))
       else
+        parent = File.dirname(dest)
         destdirs ||= fu_split_path(dest)
         real_ddirs ||= fu_split_path(File.realdirpath(dest))
       end
+      real_parent_dirs = target_directory ? real_ddirs : real_ddirs[0...-1]
+      symlinked_dest_parent = real_parent_dirs != fu_split_path(File.expand_path(parent))
       srcdirs = fu_split_path(s)
       i = fu_common_components(srcdirs, destdirs)
       n = destdirs.size - i
@@ -777,13 +780,28 @@ module FileUtils
       link1 = fu_clean_components(*Array.new([n, 0].max, '..'), *srcdirs[i..-1])
       begin
         real_sdirs = fu_split_path(File.realdirpath(s)) rescue nil
+        if real_sdirs.nil?
+          # File.realdirpath requires the source parent to exist. Resolve
+          # the nearest existing ancestor instead, so a missing source
+          # parent does not fall back to a lexical target through a
+          # symlinked destination parent.
+          expanded = File.expand_path(s)
+          missing = []
+          until File.exist?(expanded)
+            missing.unshift(File.basename(expanded))
+            ancestor = File.dirname(expanded)
+            break if ancestor == expanded
+            expanded = ancestor
+          end
+          real_sdirs = fu_split_path(File.join(File.realpath(expanded), *missing))
+        end
       rescue
       else
         i = fu_common_components(real_sdirs, real_ddirs)
         n = real_ddirs.size - i
         n -= 1 unless target_directory
         link2 = fu_clean_components(*Array.new([n, 0].max, '..'), *real_sdirs[i..-1])
-        link1 = link2 if !link2.empty? and link1.size > link2.size
+        link1 = link2 if !link2.empty? and (symlinked_dest_parent or link1.size > link2.size)
       end
       s = File.join(link1)
       fu_output_message [cmd, s, d].flatten.join(' ') if verbose
