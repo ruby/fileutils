@@ -1177,6 +1177,26 @@ class TestFileUtils < Test::Unit::TestCase
     assert_equal 'src/xxx', File.readlink('data/xxx')
   end
 
+  def test_ln_sr_through_symlinked_destination_parent
+    File.write('SRC', "SRC\n")
+    mkdir_p 'elsewhere/real'
+    File.write('elsewhere/SRC', "WRONG\n")
+    ln_sr 'SRC', 'elsewhere/real/control'
+    assert_equal "SRC\n", File.read('elsewhere/real/control')
+    File.symlink 'elsewhere/real', 'alias'
+    ln_sr 'SRC', 'alias/link'
+    assert_equal '../../SRC', File.readlink('elsewhere/real/link')
+    assert_equal "SRC\n", File.read('alias/link')
+    ln_sr 'SRC', 'alias'
+    assert_equal '../../SRC', File.readlink('elsewhere/real/SRC')
+    assert_equal "SRC\n", File.read('alias/SRC')
+    ln_sr 'missing/SRC', 'alias/missing_link'
+    assert_equal '../../missing/SRC', File.readlink('elsewhere/real/missing_link')
+    mkdir 'missing'
+    File.write('missing/SRC', "SRC\n")
+    assert_equal "SRC\n", File.read('alias/missing_link')
+  end if have_symlink? and !no_broken_symlink?
+
   def test_ln_sr_not_target_directory
     assert_raise(ArgumentError) {
       ln_sr TARGETS, 'tmp', target_directory: false
