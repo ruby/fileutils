@@ -1716,8 +1716,7 @@ module FileUtils
             if mask.nonzero?
               current_mode = apply_mask(current_mode, user_mask, op, mask)
             end
-            need_apply = false
-            copy_mask = user_mask(chr)
+            copy_mask = user_mask(chr) & 0777
             (current_mode & copy_mask) / (copy_mask & 0111) * (user_mask & 0111)
           else
             raise ArgumentError, "invalid 'perm' symbol in file mode: #{chr}"

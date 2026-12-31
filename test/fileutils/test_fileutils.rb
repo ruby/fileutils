@@ -1582,6 +1582,33 @@ class TestFileUtils < Test::Unit::TestCase
   end if have_file_perm?
 
 
+  def test_chmod_symbol_mode_copy
+    check_singleton :chmod
+
+    touch 'tmp/a'
+    chmod 0750, 'tmp/a'
+    chmod "g=o", 'tmp/a'
+    assert_filemode 0700, 'tmp/a'
+    chmod 0070, 'tmp/a'
+    chmod "go=u", 'tmp/a'
+    assert_filemode 0000, 'tmp/a'
+  end if have_file_perm?
+
+  def test_chmod_symbol_mode_copy_without_special_bits
+    check_singleton :chmod
+
+    touch 'tmp/a'
+    chmod 04755, 'tmp/a'
+    chmod "go=u", 'tmp/a'
+    assert_filemode 04777, 'tmp/a'
+    chmod 04755, 'tmp/a'
+    chmod "go-u", 'tmp/a'
+    assert_filemode 04700, 'tmp/a'
+    chmod 04755, 'tmp/a'
+    chmod "a=u", 'tmp/a'
+    assert_filemode 0777, 'tmp/a'
+  end if have_file_perm?
+
   def test_chmod_R
     check_singleton :chmod_R
 
