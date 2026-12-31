@@ -2235,7 +2235,7 @@ module FileUtils
     def link(dest)
       case
       when directory?
-        if !File.exist?(dest) and descendant_directory?(dest, path)
+        if descendant_directory?(dest, path)
           raise ArgumentError, "cannot link directory %s to itself %s" % [path, dest]
         end
         begin
@@ -2254,7 +2254,7 @@ module FileUtils
       when file?
         copy_file dest
       when directory?
-        if !File.exist?(dest) and descendant_directory?(dest, path)
+        if descendant_directory?(dest, path)
           raise ArgumentError, "cannot copy directory %s to itself %s" % [path, dest]
         end
         begin
@@ -2462,15 +2462,21 @@ module FileUtils
     end
 
     def descendant_directory?(descendant, ascendant)
-      parent = File.dirname(descendant)
-      if File::FNM_SYSCASE.nonzero?
-        return true if File.expand_path(parent).casecmp(File.expand_path(ascendant)) == 0
-      else
-        return true if File.expand_path(parent) == File.expand_path(ascendant)
+      descendant = File.expand_path(descendant)
+      ascendant = File.expand_path(ascendant)
+      loop do
+        if File::FNM_SYSCASE.nonzero?
+          return true if descendant.casecmp(ascendant) == 0
+        else
+          return true if descendant == ascendant
+        end
+        # File.identical? is false where the file ID cannot be read, such as some
+        # SMB shares on Windows, so it only adds to the path comparison.
+        return true if File.identical?(descendant, ascendant)
+        parent = File.dirname(descendant)
+        return false if parent == descendant
+        descendant = parent
       end
-      # File.identical? is false where the file ID cannot be read, such as some
-      # SMB shares on Windows, so it only adds to the path comparison.
-      File.identical?(parent, ascendant)
     end
   end   # class Entry_
 
